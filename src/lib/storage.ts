@@ -4,7 +4,7 @@ import type { Category, Expense } from './types'
 const EXPENSES_KEY = 'gastos.expenses.v1'
 const CATEGORIES_KEY = 'gastos.categories.v1'
 
-type Store = Pick<Storage, 'getItem' | 'setItem'>
+export type Store = Pick<Storage, 'getItem' | 'setItem'>
 
 function readArray<T>(store: Store, key: string, isValid: (x: any) => boolean): T[] | null {
   try {
