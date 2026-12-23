@@ -261,7 +261,7 @@ export default function App() {
             sync(true)
           }}
           onSync={() => sync(true)}
-          onExport={() => exportExcel(expenses, `mis-gastos-${today}.xlsx`)}
+          onExport={() => exportExcel(expenses, `mis-gastos-${today}.xlsx`, categories)}
           onClose={() => setSettings(false)}
         />
       )}

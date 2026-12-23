@@ -10,8 +10,10 @@ describe('exportar a Excel', () => {
     const buffer = await writeXlsxFile(sheets as any).toBuffer()
     const read = (await readXlsxFile(buffer)) as unknown as { sheet: string; data: any[][] }[]
     expect(read.map((s) => s.sheet)).toEqual(['Resumen', 'Enero 2027', 'Febrero 2027'])
-    expect(read[0].data.at(-1)).toEqual(['Total', 12.5])
-    expect(read[1].data[1][0].toISOString().slice(0, 10)).toBe('2027-01-31')
-    expect(read[1].data[1][3]).toBe('=x')
+    const row = (i: number, first: string) => read[i].data.find((r) => r[0] === first)!
+    expect(row(0, 'Total')[1]).toBe(12.5)
+    expect(read[1].data[3][0].toISOString().slice(0, 10)).toBe('2027-01-31')
+    expect(read[1].data[3][3]).toBe('=x')
+    expect(row(1, 'Gym').slice(1, 4)).toEqual([10, 1, 1])
   })
 })

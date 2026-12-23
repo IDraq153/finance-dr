@@ -15,16 +15,18 @@ export function cargarScript(clave = 'secreta') {
         celdas[i] ??= []
         celdas[i][j] = typeof v === 'string' && v.startsWith("'") ? v.slice(1) : v
       }
-      const r = {
+      const metodos = {
         getValues: () => Array.from({ length: nf }, (_, i) => Array.from({ length: nc }, (_, j) => celdas[f - 1 + i]?.[c - 1 + j] ?? '')),
         setValues: (v) => (cada((a, b, i, j) => poner(a, b, v[i][j])), r),
         setValue: (v) => (cada((a, b) => poner(a, b, v)), r),
         setFormula: (v) => (cada((a, b) => poner(a, b, v)), r),
-        setFontWeight: () => r,
-        setNumberFormat: () => r,
       }
+      // Los métodos de formato no cambian los datos: solo devuelven el mismo rango.
+      const r = new Proxy(metodos, { get: (t, k) => t[k] ?? (() => r) })
       return r
     }
+    const graficos = []
+    const constructor = new Proxy({}, { get: (_, k) => (k === 'build' ? () => ({}) : () => constructor) })
     return {
       getName: () => nombre,
       setName: (x) => void (nombre = x),
@@ -35,6 +37,11 @@ export function cargarScript(clave = 'secreta') {
       hideColumns: () => {},
       setColumnWidth: () => {},
       filas: () => celdas,
+      newChart: () => constructor,
+      insertChart: (g) => void graficos.push(g),
+      getCharts: () => [...graficos],
+      removeChart: (g) => void graficos.splice(graficos.indexOf(g), 1),
+      getRowHeight: () => 21,
     }
   }
   const lista = (items) => {
@@ -70,7 +77,9 @@ export function cargarScript(clave = 'secreta') {
   let uuid = 0
   const contexto = vm.createContext({
     Date,
-    SpreadsheetApp: { create: crear, openById: (id) => libros.get(id) },
+    SpreadsheetApp: { create: crear, openById: (id) => libros.get(id), BorderStyle: { SOLID: 'solid' } },
+    Charts: { ChartType: { PIE: 'pie', COLUMN: 'column' } },
+    Logger: { log: (x) => { throw new Error(x) } },
     DriveApp: {
       getFileById: (id) => ({
         isTrashed: () => libros.get(id).papelera,

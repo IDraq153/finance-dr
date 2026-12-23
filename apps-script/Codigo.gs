@@ -196,10 +196,46 @@ function comoTexto(valor) {
   return /^[=+\-@']/.test(valor) ? "'" + valor : valor
 }
 
+const OSCURO = '#2a1e36'
+const AMARILLO = '#ffd23f'
+const CEBRA = '#f6f2fa'
+const BORDE = '#d9d0e3'
+const COLORES = { comida: '#ff8a5c', pasajes: '#5cc8ff', salidas: '#ff6fb5', 'cosas para la pc': '#a693ff',
+  universidad: '#4fe0c0', gym: '#b7e35c', otros: '#c9c0d6' }
+const EXTRAS = ['#ff6b6b', '#ffb84d', '#7fd1ae', '#8fb4ff', '#e59cff']
+
+/** El mismo color que en la app; las categorías nuevas reciben uno fijo según su nombre. */
+function colorDe(categoria) {
+  const nombre = String(categoria).toLowerCase()
+  if (COLORES[nombre]) return COLORES[nombre]
+  return EXTRAS[nombre.split('').reduce((suma, letra) => suma + letra.charCodeAt(0), 0) % EXTRAS.length]
+}
+
+function titulo(rango) {
+  return rango.setBackground(OSCURO).setFontColor('#ffffff').setFontWeight('bold').setHorizontalAlignment('center')
+}
+
+function marco(rango) {
+  return rango.setBorder(true, true, true, true, true, true, BORDE, SpreadsheetApp.BorderStyle.SOLID)
+}
+
+/** clear() no quita los gráficos: se borran y se vuelven a dibujar. Si fallan, los datos igual quedan. */
+function graficar(hoja, tipo, rango, columna, opciones) {
+  try {
+    hoja.getCharts().forEach((g) => hoja.removeChart(g))
+    if (!rango) return
+    let grafico = hoja.newChart().setChartType(tipo).addRange(rango).setPosition(2, columna, 10, 0)
+    Object.keys(opciones).forEach((k) => { grafico = grafico.setOption(k, opciones[k]) })
+    hoja.insertChart(grafico.build())
+  } catch (error) {
+    Logger.log('No se pudo dibujar el gráfico: ' + error)
+  }
+}
+
 function escribirHojaMes(hoja, gastos) {
   gastos.sort((a, b) => a.fecha.localeCompare(b.fecha))
   hoja.clear()
-  hoja.getRange(1, 1, 1, ENCABEZADO.length).setValues([ENCABEZADO]).setFontWeight('bold')
+  titulo(hoja.getRange(1, 1, 1, ENCABEZADO.length)).setValues([ENCABEZADO])
   hoja.setFrozenRows(1)
   const n = gastos.length
   if (n) {
@@ -207,43 +243,88 @@ function escribirHojaMes(hoja, gastos) {
       const p = g.fecha.split('-').map(Number)
       return [new Date(p[0], p[1] - 1, p[2], 12), g.monto, comoTexto(g.categoria), comoTexto(g.nota), g.id]
     }))
-    hoja.getRange(2, 1, n, 1).setNumberFormat('dd/mm/yyyy')
-    hoja.getRange(2, 2, n, 1).setNumberFormat(FORMATO_SOLES)
+    hoja.getRange(2, 1, n, 1).setNumberFormat('ddd dd/mm/yyyy').setHorizontalAlignment('center')
+    hoja.getRange(2, 2, n, 1).setNumberFormat(FORMATO_SOLES).setFontWeight('bold')
+    hoja.getRange(2, 1, n, 4).setBackgrounds(gastos.map((g, i) => {
+      const base = i % 2 ? CEBRA : '#ffffff'
+      return [base, base, colorDe(g.categoria), base]
+    }))
+    marco(hoja.getRange(2, 1, n, 4))
   }
 
-  let fila = n + 3
   const fin = Math.max(n + 1, 2)
-  hoja.getRange(fila, 1).setValue('Total del mes').setFontWeight('bold')
-  hoja.getRange(fila, 2).setFormula('=SUM(B2:B' + fin + ')').setNumberFormat(FORMATO_SOLES).setFontWeight('bold')
-  fila += 2
-  hoja.getRange(fila, 1).setValue('Total por categoría').setFontWeight('bold')
+  const datos = 'B2:B' + fin
+  let fila = n + 3
+  const filaTotal = fila
+  const indicadores = [
+    ['Total del mes', '=SUM(' + datos + ')', FORMATO_SOLES],
+    ['Número de gastos', '=COUNT(' + datos + ')', '0'],
+    ['Promedio por gasto', '=IFERROR(AVERAGE(' + datos + ');0)', FORMATO_SOLES],
+    ['Gasto más grande', '=MAX(' + datos + ')', FORMATO_SOLES],
+  ]
+  indicadores.forEach((indicador, i) => {
+    hoja.getRange(fila, 1).setValue(indicador[0]).setFontWeight('bold')
+    hoja.getRange(fila, 2).setFormula(indicador[1]).setNumberFormat(indicador[2]).setFontWeight('bold')
+    if (i === 0) hoja.getRange(fila, 1, 1, 2).setBackground(AMARILLO).setFontSize(13)
+    marco(hoja.getRange(fila, 1, 1, 2))
+    fila += 1
+  })
+
+  fila += 1
+  const cabecera = fila
+  titulo(hoja.getRange(fila, 1, 1, 4)).setValues([['Total por categoría', 'Total', '% del mes', 'Gastos']])
   const categorias = gastos.map((g) => g.categoria).filter((c, i, todas) => todas.indexOf(c) === i).sort()
   categorias.forEach((categoria) => {
     fila += 1
-    hoja.getRange(fila, 1).setValue(comoTexto(categoria))
-    hoja.getRange(fila, 2).setFormula('=SUMIF(C2:C' + fin + ';A' + fila + ';B2:B' + fin + ')').setNumberFormat(FORMATO_SOLES)
+    hoja.getRange(fila, 1).setValue(comoTexto(categoria)).setBackground(colorDe(categoria)).setFontWeight('bold')
+    hoja.getRange(fila, 2).setFormula('=SUMIF(C2:C' + fin + ';A' + fila + ';' + datos + ')').setNumberFormat(FORMATO_SOLES)
+    hoja.getRange(fila, 3).setFormula('=IFERROR(B' + fila + '/B' + filaTotal + ';0)').setNumberFormat('0%').setHorizontalAlignment('center')
+    hoja.getRange(fila, 4).setFormula('=COUNTIF(C2:C' + fin + ';A' + fila + ')').setHorizontalAlignment('center')
   })
+  marco(hoja.getRange(cabecera, 1, categorias.length + 1, 4))
+
   hoja.hideColumns(5)
-  hoja.setColumnWidth(1, 150)
+  hoja.setColumnWidth(1, 170)
+  hoja.setColumnWidth(2, 120)
   hoja.setColumnWidth(3, 160)
   hoja.setColumnWidth(4, 240)
+  graficar(hoja, Charts.ChartType.PIE, categorias.length ? hoja.getRange(cabecera + 1, 1, categorias.length, 2) : null, 6,
+    { title: 'Gasto por categoría', pieHole: 0.5, colors: categorias.map(colorDe), width: 480, height: 320 })
 }
 
 function escribirResumen(libro, anio) {
   const hoja = libro.getSheetByName('Resumen') || libro.insertSheet('Resumen', 0)
   hoja.clear()
-  hoja.getRange(1, 1, 1, 2).setValues([['Mes (' + anio + ')', 'Total']]).setFontWeight('bold')
+  titulo(hoja.getRange(1, 1, 1, 4)).setValues([['Mes (' + anio + ')', 'Total', 'Gastos', '% del año']])
   MESES.forEach((nombre, i) => {
-    hoja.getRange(i + 2, 1).setValue(nombre)
-    const celda = hoja.getRange(i + 2, 2)
+    const fila = i + 2
+    const existe = libro.getSheetByName(nombre)
+    hoja.getRange(fila, 1, 1, 4).setBackground(i % 2 ? CEBRA : '#ffffff')
+    hoja.getRange(fila, 1).setValue(nombre)
+    const total = hoja.getRange(fila, 2)
+    const cuantos = hoja.getRange(fila, 3)
     // SUMIF sobre la columna ID: suma los gastos y no los totales de abajo.
-    if (libro.getSheetByName(nombre)) celda.setFormula("=SUMIF('" + nombre + "'!E2:E;\"?*\";'" + nombre + "'!B2:B)")
-    else celda.setValue(0)
-    celda.setNumberFormat(FORMATO_SOLES)
+    if (existe) {
+      total.setFormula("=SUMIF('" + nombre + "'!E2:E;\"?*\";'" + nombre + "'!B2:B)")
+      cuantos.setFormula("=COUNTIF('" + nombre + "'!E2:E;\"?*\")")
+    } else {
+      total.setValue(0)
+      cuantos.setValue(0)
+    }
+    total.setNumberFormat(FORMATO_SOLES)
+    cuantos.setHorizontalAlignment('center')
+    hoja.getRange(fila, 4).setFormula('=IFERROR(B' + fila + '/B14;0)').setNumberFormat('0%').setHorizontalAlignment('center')
   })
-  hoja.getRange(14, 1).setValue('Total del año').setFontWeight('bold')
-  hoja.getRange(14, 2).setFormula('=SUM(B2:B13)').setNumberFormat(FORMATO_SOLES).setFontWeight('bold')
+  hoja.getRange(14, 1, 1, 4).setBackground(AMARILLO).setFontWeight('bold').setFontSize(13)
+  hoja.getRange(14, 1).setValue('Total del año')
+  hoja.getRange(14, 2).setFormula('=SUM(B2:B13)').setNumberFormat(FORMATO_SOLES)
+  hoja.getRange(14, 3).setFormula('=SUM(C2:C13)').setHorizontalAlignment('center')
+  marco(hoja.getRange(1, 1, 14, 4))
+  hoja.setFrozenRows(1)
   hoja.setColumnWidth(1, 150)
+  hoja.setColumnWidth(2, 130)
+  graficar(hoja, Charts.ChartType.COLUMN, hoja.getRange(1, 1, 13, 2), 6,
+    { title: 'Gasto por mes', colors: ['#6c4a8f'], legend: { position: 'none' }, width: 640, height: 320 })
 }
 
 /** Ejecútala una vez desde el editor: pide los permisos y anota un gasto de prueba de S/ 1. */
