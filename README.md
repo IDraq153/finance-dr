@@ -30,6 +30,12 @@ Si cambias el script, entra a **Implementar > Administrar implementaciones**, ed
 - Al abrir la app se traen los gastos de la hoja que no estén en el teléfono (por ejemplo los del Atajo).
 - Borrar en la app borra en la hoja. Borrar o editar una fila a mano en la hoja **no** cambia lo que ya está en el teléfono.
 
+## Publicar en GitHub Pages
+
+1. En GitHub, en el repositorio: **Settings > Pages > Build and deployment > Source: GitHub Actions**.
+2. Cada `git push` a `main` corre las pruebas, compila y publica (pestaña **Actions**).
+3. La app queda en `https://<tu-usuario>.github.io/<repositorio>/`. Ábrela en Safari del iPhone y toca **Compartir > Agregar a inicio**.
+
 ## Desarrollo
 ```
 npm install
