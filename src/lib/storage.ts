@@ -63,3 +63,12 @@ export function deviceStore(): Store {
     }
   }
 }
+
+const BUDGET_KEY = 'gastos.budget.v1'
+
+/** Tope mensual en céntimos; 0 = sin tope. */
+export function loadBudget(store: Store): number {
+  const n = Number(store.getItem(BUDGET_KEY))
+  return Number.isInteger(n) && n > 0 ? n : 0
+}
+export const saveBudget = (store: Store, cents: number) => write(store, BUDGET_KEY, cents)

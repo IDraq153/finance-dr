@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { Pencil, Settings as Gear } from 'lucide-react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { ChartPie, Pencil, Plus, Settings as Gear, TriangleAlert } from 'lucide-react'
 import { CategoryEditor } from './components/CategoryEditor'
 import { CategoryIcon } from './components/Icon'
 import { RecentList } from './components/RecentList'
@@ -7,11 +7,14 @@ import { Settings } from './components/Settings'
 import { toISODate } from './lib/date'
 import { exportExcel } from './lib/export'
 import { formatNumber, formatSoles, parseAmount } from './lib/money'
-import { deviceStore, loadCategories, loadExpenses, saveCategories, saveExpenses } from './lib/storage'
+import { deviceStore, loadBudget, loadCategories, loadExpenses, saveBudget, saveCategories, saveExpenses } from './lib/storage'
 import { loadConfig, loadDeletions, pendingCount, pull, push, saveConfig, saveDeletions } from './lib/sync'
+import { budgetStatus, periodFor, total, within } from './lib/summary'
 import type { Expense } from './lib/types'
 
 const store = deviceStore()
+// Los gráficos se cargan aparte para que Registrar abra rápido.
+const Dashboard = lazy(() => import('./components/Dashboard'))
 
 interface Toast {
   text: string
@@ -32,6 +35,8 @@ export default function App() {
   const amountRef = useRef<HTMLInputElement>(null)
   const [config, setConfig] = useState(() => loadConfig(store))
   const [settings, setSettings] = useState(false)
+  const [tab, setTab] = useState<'add' | 'summary'>('add')
+  const [budget, setBudget] = useState(() => loadBudget(store))
   const [syncError, setSyncError] = useState('')
   const [sending, setSending] = useState(false)
   const busy = useRef<Promise<void> | null>(null)
@@ -100,6 +105,9 @@ export default function App() {
   const cents = parseAmount(amount)
   const date = pickedDate ?? today
   const pending = pendingCount(store)
+  const month = periodFor('month', today)
+  const monthSpent = total(within(expenses, month.start, month.end))
+  const budgetNow = budgetStatus(monthSpent, budget)
   const todayTotal = expenses.filter((e) => e.date === today).reduce((sum, e) => sum + e.cents, 0)
 
   /** Cambia la lista a partir de lo guardado, para no pisar lo que dejó la sincronización. */
@@ -151,10 +159,15 @@ export default function App() {
     setCategoryId(null)
     setPickedDate(null)
     amountRef.current?.blur()
+    const inMonth = expense.date >= month.start && expense.date <= month.end
+    const after = budgetStatus(monthSpent + (inMonth ? cents : 0), budget)
+    const crossed = inMonth && after.level !== budgetNow.level
     setToast(
       ok
         ? {
-            text: `Guardado: ${formatSoles(cents)} en ${category.name}`,
+            text: crossed
+              ? `Guardado. ${after.level === 'over' ? 'Pasaste el 100% de tu tope del mes.' : 'Llegaste al 80% de tu tope del mes.'}`
+              : `Guardado: ${formatSoles(cents)} en ${category.name}`,
             undo: () => drop(expense),
           }
         : { text: 'El teléfono no dejó guardar. El gasto se perderá al cerrar la app.' },
@@ -183,6 +196,29 @@ export default function App() {
         </button>
       )}
 
+      {tab === 'summary' ? (
+        <Suspense fallback={<p className="hint">Cargando gráficos…</p>}>
+          <Dashboard
+            expenses={expenses}
+            categories={categories}
+            today={today}
+            budget={budget}
+            onBudget={(cents) => {
+              setBudget(cents)
+              saveBudget(store, cents)
+            }}
+          />
+        </Suspense>
+      ) : (
+        <>
+      {budgetNow.level !== 'ok' && (
+        <button className="alert" data-level={budgetNow.level} onClick={() => setTab('summary')}>
+          <TriangleAlert size={18} aria-hidden="true" />
+          {budgetNow.level === 'over'
+            ? `Pasaste tu tope del mes por ${formatSoles(-budgetNow.left)}`
+            : `Vas en ${Math.floor(budgetNow.ratio * 100)}% de tu tope del mes`}
+        </button>
+      )}
       <form onSubmit={save} noValidate>
         <label className="amount-field">
           <span aria-hidden="true">S/</span>
@@ -237,6 +273,17 @@ export default function App() {
       </form>
 
       <RecentList expenses={expenses} categories={categories} onDelete={remove} />
+        </>
+      )}
+
+      <nav className="tabs">
+        <button aria-current={tab === 'add' ? 'page' : undefined} onClick={() => setTab('add')}>
+          <Plus size={22} aria-hidden="true" /> Registrar
+        </button>
+        <button aria-current={tab === 'summary' ? 'page' : undefined} onClick={() => setTab('summary')}>
+          <ChartPie size={22} aria-hidden="true" /> Resumen
+        </button>
+      </nav>
 
       {editing && (
         <CategoryEditor
