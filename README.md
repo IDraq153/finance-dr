@@ -6,7 +6,7 @@ App web (PWA) para registrar gastos en soles desde el iPhone.
 - [x] Parte 1: registro rápido, categorías editables, guardado en el teléfono, instalable.
 - [x] Parte 2: Google Sheets (Apps Script), envío pendiente sin internet y exportar a Excel.
 - [x] Parte 3: resúmenes, gráficos y tope mensual.
-- [ ] Parte 4: Atajo de iOS y publicación en GitHub Pages.
+- [x] Parte 4: Atajo de iOS y publicación en GitHub Pages.
 
 ## Conectar con Google Sheets
 
@@ -23,6 +23,21 @@ No tienes que crear la hoja a mano: el script crea la carpeta "Finanzas" en tu D
 "Cualquier usuario" permite que el teléfono envíe sin iniciar sesión; el script rechaza todo lo que no traiga tu clave. No compartas la dirección ni la clave.
 
 Si cambias el script, entra a **Implementar > Administrar implementaciones**, edita y elige **Versión nueva**. Así la dirección no cambia.
+
+## Atajo de iOS (anotar sin abrir la app)
+
+1. Abre la app **Atajos**, toca **+** y ponle de nombre **Anotar gasto**.
+2. Agrega **Solicitar entrada**: tipo **Número**, pregunta "¿Cuánto gastaste?".
+3. Agrega **Lista** y escribe tus categorías: Comida, Pasajes, Salidas, Cosas para la PC, Universidad, Gym, Otros.
+4. Agrega **Seleccionar de la lista** (usa la lista anterior).
+5. Agrega **Obtener contenido de URL** y pega tu dirección `/exec`. En "Mostrar más": **Método: POST**, **Cuerpo de la solicitud: JSON**, con tres campos de texto:
+   - `clave`: tu clave
+   - `monto`: la variable **Entrada proporcionada**
+   - `categoria`: la variable **Ítem seleccionado**
+6. Agrega **Mostrar resultado** con **Contenido de URL**. Si todo va bien verás "Guardado: S/ …".
+7. Widget: deja presionada la pantalla de inicio, toca **Editar > Agregar widget > Atajos** y elige **Anotar gasto**.
+
+El Atajo necesita internet. Lo que envíes aparece en la app la próxima vez que la abras.
 
 ## Cómo se sincroniza
 
