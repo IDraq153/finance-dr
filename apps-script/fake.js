@@ -37,6 +37,13 @@ export function cargarScript(clave = 'secreta') {
       filas: () => celdas,
     }
   }
+  const lista = (items) => {
+    let i = 0
+    return { hasNext: () => i < items.length, next: () => items[i++] }
+  }
+  const nuevaCarpeta = (nombre) => ({ nombre, getId: () => `carpeta-${nombre}`, isTrashed: () => false })
+  const raiz = nuevaCarpeta('Mi unidad')
+  const carpetas = []
   const crear = (nombre) => {
     const id = `libro-${++n}`
     const hojas = [hoja('Hoja 1')]
@@ -46,6 +53,8 @@ export function cargarScript(clave = 'secreta') {
       papelera: false,
       getId: () => id,
       setSpreadsheetTimeZone: () => {},
+      setSpreadsheetLocale: () => {},
+      carpeta: raiz,
       getSheets: () => hojas,
       getSheetByName: (x) => hojas.find((h) => h.getName() === x) ?? null,
       insertSheet: (x, i) => {
@@ -62,7 +71,20 @@ export function cargarScript(clave = 'secreta') {
   const contexto = vm.createContext({
     Date,
     SpreadsheetApp: { create: crear, openById: (id) => libros.get(id) },
-    DriveApp: { getFileById: (id) => ({ isTrashed: () => libros.get(id).papelera }) },
+    DriveApp: {
+      getFileById: (id) => ({
+        isTrashed: () => libros.get(id).papelera,
+        getParents: () => lista([libros.get(id).carpeta]),
+        moveTo: (c) => void (libros.get(id).carpeta = c),
+      }),
+      getRootFolder: () => raiz,
+      getFoldersByName: (x) => lista(carpetas.filter((c) => c.nombre === x)),
+      createFolder: (x) => {
+        const c = nuevaCarpeta(x)
+        carpetas.push(c)
+        return c
+      },
+    },
     PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => props.get(k) ?? null, setProperty: (k, v) => props.set(k, v) }) },
     LockService: { getScriptLock: () => ({ waitLock: () => {}, releaseLock: () => {} }) },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: (t) => ({ setMimeType: () => t }) },
@@ -72,6 +94,8 @@ export function cargarScript(clave = 'secreta') {
   vm.runInContext(fuente.replace("const CLAVE = 'cambia-esta-clave'", `const CLAVE = '${clave}'`), contexto)
   return {
     libros: () => [...libros.values()],
+    carpetas: () => carpetas,
+    raiz,
     post: (cuerpo) => JSON.parse(contexto.doPost({ postData: { contents: typeof cuerpo === 'string' ? cuerpo : JSON.stringify(cuerpo) } })),
   }
 }

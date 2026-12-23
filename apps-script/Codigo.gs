@@ -1,9 +1,11 @@
 /**
  * Mis gastos: recibe los gastos de la app y del Atajo, y los escribe en Google Sheets.
- * Un archivo por año ("Gastos 2027"), una hoja por mes y una hoja "Resumen".
+ * Un archivo por año ("Gastos 2027") dentro de la carpeta "Finanzas" de Drive,
+ * con una hoja por mes y una hoja "Resumen".
  */
 const CLAVE = 'cambia-esta-clave' // Pon aquí tu clave secreta y la misma en la app.
 
+const CARPETA = 'Finanzas'
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
   'Julio', 'Agosto', 'Setiembre', 'Octubre', 'Noviembre', 'Diciembre']
 const ENCABEZADO = ['Fecha', 'Monto', 'Categoría', 'Nota', 'ID']
@@ -126,7 +128,13 @@ function abrirLibro(anio, crear) {
   const id = propiedades.getProperty(llave)
   if (id) {
     try {
-      if (!DriveApp.getFileById(id).isTrashed()) return SpreadsheetApp.openById(id)
+      const archivo = DriveApp.getFileById(id)
+      if (!archivo.isTrashed()) {
+        ordenar(archivo)
+        const existente = SpreadsheetApp.openById(id)
+        existente.setSpreadsheetLocale('es_PE')
+        return existente
+      }
     } catch (error) {
       // El archivo se borró definitivamente: se crea otro abajo.
     }
@@ -134,9 +142,27 @@ function abrirLibro(anio, crear) {
   if (!crear) return null
   const libro = SpreadsheetApp.create('Gastos ' + anio)
   libro.setSpreadsheetTimeZone('America/Lima')
+  libro.setSpreadsheetLocale('es_PE') // Punto decimal, como en Perú.
   libro.getSheets()[0].setName('Resumen')
   propiedades.setProperty(llave, libro.getId())
+  DriveApp.getFileById(libro.getId()).moveTo(carpeta())
   return libro
+}
+
+/** La carpeta "Finanzas": usa la que ya tengas o la crea. */
+function carpeta() {
+  const encontradas = DriveApp.getFoldersByName(CARPETA)
+  while (encontradas.hasNext()) {
+    const una = encontradas.next()
+    if (!una.isTrashed()) return una
+  }
+  return DriveApp.createFolder(CARPETA)
+}
+
+/** Lleva a "Finanzas" un archivo que quedó suelto en Mi unidad. Si tú lo moviste a otro lado, ahí se queda. */
+function ordenar(archivo) {
+  const padres = archivo.getParents()
+  if (padres.hasNext() && padres.next().getId() === DriveApp.getRootFolder().getId()) archivo.moveTo(carpeta())
 }
 
 /** Crea la hoja del mes en su lugar: Resumen, Enero, Febrero... */
@@ -195,7 +221,7 @@ function escribirHojaMes(hoja, gastos) {
   categorias.forEach((categoria) => {
     fila += 1
     hoja.getRange(fila, 1).setValue(comoTexto(categoria))
-    hoja.getRange(fila, 2).setFormula('=SUMIF(C2:C' + fin + ',A' + fila + ',B2:B' + fin + ')').setNumberFormat(FORMATO_SOLES)
+    hoja.getRange(fila, 2).setFormula('=SUMIF(C2:C' + fin + ';A' + fila + ';B2:B' + fin + ')').setNumberFormat(FORMATO_SOLES)
   })
   hoja.hideColumns(5)
   hoja.setColumnWidth(1, 150)
@@ -211,7 +237,7 @@ function escribirResumen(libro, anio) {
     hoja.getRange(i + 2, 1).setValue(nombre)
     const celda = hoja.getRange(i + 2, 2)
     // SUMIF sobre la columna ID: suma los gastos y no los totales de abajo.
-    if (libro.getSheetByName(nombre)) celda.setFormula("=SUMIF('" + nombre + "'!E2:E,\"?*\",'" + nombre + "'!B2:B)")
+    if (libro.getSheetByName(nombre)) celda.setFormula("=SUMIF('" + nombre + "'!E2:E;\"?*\";'" + nombre + "'!B2:B)")
     else celda.setValue(0)
     celda.setNumberFormat(FORMATO_SOLES)
   })
@@ -223,5 +249,5 @@ function escribirResumen(libro, anio) {
 /** Ejecútala una vez desde el editor: pide los permisos y anota un gasto de prueba de S/ 1. */
 function probar() {
   sincronizar([{ id: 'prueba', fecha: hoy(), monto: 1, categoria: 'Otros', nota: 'Prueba (puedes borrar esta fila)' }], [])
-  Logger.log('Listo. Busca en tu Google Drive el archivo "Gastos ' + hoy().slice(0, 4) + '".')
+  Logger.log('Listo. Busca en tu Google Drive, carpeta "' + CARPETA + '", el archivo "Gastos ' + hoy().slice(0, 4) + '".')
 }

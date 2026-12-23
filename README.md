@@ -10,13 +10,13 @@ App web (PWA) para registrar gastos en soles desde el iPhone.
 
 ## Conectar con Google Sheets
 
-No tienes que crear la hoja a mano: el script crea el archivo "Gastos 2027" y la hoja de cada mes cuando llega el primer gasto.
+No tienes que crear la hoja a mano: el script crea la carpeta "Finanzas" en tu Drive (o usa la que ya tengas), dentro el archivo "Gastos 2027" y la hoja de cada mes cuando llega el primer gasto.
 
 1. En la computadora, entra a https://script.google.com y pulsa **Nuevo proyecto**.
 2. Borra lo que aparece y pega todo el contenido de `apps-script/Codigo.gs`.
 3. En la línea `const CLAVE = 'cambia-esta-clave'` escribe una clave larga que solo tú sepas. Guarda (Ctrl+S).
 4. Arriba, en la lista de funciones, elige **probar** y pulsa **Ejecutar**. Google pedirá permisos: elige tu cuenta, **Configuración avanzada**, **Ir a (tu proyecto)** y **Permitir**. El aviso sale porque el script es tuyo y Google no lo ha revisado.
-5. Revisa tu Google Drive: debe estar el archivo del año con un gasto de prueba de S/ 1. Borra esa fila cuando quieras.
+5. Revisa tu Google Drive: en la carpeta **Finanzas** debe estar el archivo del año con un gasto de prueba de S/ 1. Borra esa fila cuando quieras.
 6. Pulsa **Implementar > Nueva implementación**, tipo **Aplicación web**. En **Ejecutar como** pon **Yo** y en **Quién tiene acceso**, **Cualquier usuario**. Pulsa **Implementar** y copia la dirección que termina en `/exec`.
 7. En la app, toca el engranaje, pega la dirección y la clave, y toca **Probar y guardar**.
 

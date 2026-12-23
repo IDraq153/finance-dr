@@ -28,6 +28,17 @@ describe('Apps Script', () => {
     expect(s.post({ clave: 'secreta', accion: 'listar', anio: 2027 }).gastos.map((x) => x.id)).toEqual(['b'])
   })
 
+  it('guarda en la carpeta Finanzas y recoge los archivos sueltos', () => {
+    const s = cargarScript()
+    const envio = (id, fecha) => s.post({ clave: 'secreta', accion: 'sync', gastos: [g(id, fecha, 1)] })
+    envio('a', '2027-01-10')
+    envio('b', '2028-01-10')
+    expect(s.carpetas().map((c) => c.nombre)).toEqual(['Finanzas'])
+    s.libros()[0].carpeta = s.raiz
+    envio('c', '2027-02-01')
+    expect(s.libros().map((l) => l.carpeta.nombre)).toEqual(['Finanzas', 'Finanzas'])
+  })
+
   it('acepta el envío del Atajo con coma decimal', () => {
     const s = cargarScript()
     expect(s.post({ clave: 'secreta', monto: '8,50', categoria: 'Gym', fecha: '2027-01-15' })).toEqual({ ok: true, mensaje: 'Guardado: S/ 8.50 en Gym' })
